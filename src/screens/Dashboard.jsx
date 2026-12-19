@@ -32,10 +32,15 @@ import SimulatePayment from '../components/SimulatePayment.jsx'
 import ShareCard from '../components/ShareCard.jsx'
 import { ACCOUNT, transactions as dummyTransactions } from '../data/transactions.js'
 import { formatDate, formatINR } from '../lib/format.js'
-import { DEFAULT_RATE, DEFAULT_INDEX_RETURN, summarise, project, scaleSpend, baseMerchantSpend } from '../lib/calculations.js'
+import {
+  DEFAULT_RATE, DEFAULT_INDEX_RETURN, summarise, project, scaleSpend, baseMerchantSpend, applyRefunds,
+} from '../lib/calculations.js'
 
-// The data's own yearly shop spend (₹1,50,000): the slider starts here.
-const DATA_SPEND = baseMerchantSpend(dummyTransactions)
+// The site only shows shop payments: each refund is subtracted from the
+// payment it belongs to.
+const DATA = applyRefunds(dummyTransactions)
+// The data's own yearly shop spend after refunds (₹1,50,000): the slider starts here.
+const DATA_SPEND = baseMerchantSpend(DATA)
 
 const TABS = [
   { key: 'plan', label: 'Growth' },
@@ -57,7 +62,7 @@ export default function Dashboard({ consent, onRevoke }) {
   const [years, setYears] = useState(10) // projection period
   const [tab, setTab] = useState('plan')
   // All transactions: the dummy data plus any the user simulates.
-  const [transactions, setTransactions] = useState(dummyTransactions)
+  const [transactions, setTransactions] = useState(DATA)
   const simulatedCount = transactions.filter((t) => t.simulated).length
 
   // While someone is typing in the return box it can briefly be "" or "-".
@@ -86,8 +91,8 @@ export default function Dashboard({ consent, onRevoke }) {
 
         <h1 className="mt-10 font-serif text-3xl">Your Spare Rupee plan</h1>
         <p className="mt-2 text-sm text-muted">
-          Based on {formatDate(ACCOUNT.periodStart)} – {formatDate(ACCOUNT.periodEnd)} · {transactions.length} UPI
-          transactions
+          Based on {formatDate(ACCOUNT.periodStart)} – {formatDate(ACCOUNT.periodEnd)} ·{' '}
+          {transactions.filter((t) => t.type === 'merchant').length} merchant payments
           {simulatedCount > 0 && <span className="text-gold"> (incl. {simulatedCount} simulated today)</span>}
         </p>
 
@@ -123,9 +128,8 @@ export default function Dashboard({ consent, onRevoke }) {
           )}
           {spend !== DATA_SPEND && tab !== 'plan' && tab !== 'share' && (
             <p className="mb-4 rounded-xl border border-gold/20 bg-gold/5 px-4 py-3 text-xs leading-relaxed text-muted">
-              Shop payments and refunds are scaled ×{+(spend / DATA_SPEND).toFixed(2)} so the year adds up to{' '}
-              <span className="text-ivory">{formatINR(spend)}</span>. Transfers, card bills and simulated payments keep
-              their real amounts.
+              Shop payments are scaled ×{+(spend / DATA_SPEND).toFixed(2)} so the year adds up to{' '}
+              <span className="text-ivory">{formatINR(spend)}</span>. Simulated payments keep their real amounts.
             </p>
           )}
           {tab === 'investments' && <InvestmentLog transactions={scaled} rate={rate} annualReturn={annualReturn} />}
@@ -148,7 +152,7 @@ export default function Dashboard({ consent, onRevoke }) {
         rate={rate}
         simulatedCount={simulatedCount}
         onAdd={(t) => setTransactions((list) => [...list, t])}
-        onClearSimulated={() => setTransactions(dummyTransactions)}
+        onClearSimulated={() => setTransactions(DATA)}
       />
 
       <Footer />

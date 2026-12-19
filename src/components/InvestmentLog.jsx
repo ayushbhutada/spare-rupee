@@ -1,8 +1,6 @@
 // ---------------------------------------------------------------------------
-// InvestmentLog — every investment, made the moment each payment happens.
-//
-//   • Shop payment → buys rate% of it in the index fund, straight away
-//   • Refund       → sells the same rate% back out, straight away
+// InvestmentLog — every investment, made the moment each shop payment
+// happens: rate% of it goes into the index fund straight away.
 // Each row shows the running total put in. The maths is investmentLog()
 // and valueOn() in lib/calculations.js.
 // ---------------------------------------------------------------------------
@@ -30,22 +28,16 @@ export default function InvestmentLog({ transactions, rate, annualReturn }) {
   }, [log])
 
   const buys = log.filter((e) => e.amount > 0).length
-  const sells = log.length - buys
   const putIn = log.length ? log[log.length - 1].runningTotal : 0
   const worth = valueOn(transactions, rate, annualReturn, today)
 
   return (
     <div>
       <section className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line">
-        <div className="bg-surface p-4">
+        <div className="col-span-2 bg-surface p-4">
           <div className="text-xs uppercase tracking-wider text-muted">Investments</div>
           <div className="tabular mt-2 font-serif text-2xl">{buys}</div>
-          <div className="mt-1 text-xs text-muted">One per shop payment</div>
-        </div>
-        <div className="bg-surface p-4">
-          <div className="text-xs uppercase tracking-wider text-muted">Taken back</div>
-          <div className="tabular mt-2 font-serif text-2xl">{sells}</div>
-          <div className="mt-1 text-xs text-muted">One per refund</div>
+          <div className="mt-1 text-xs text-muted">One per shop payment, made instantly</div>
         </div>
         <div className="bg-surface p-4">
           <div className="text-xs uppercase tracking-wider text-muted">Put in</div>
@@ -60,8 +52,8 @@ export default function InvestmentLog({ transactions, rate, annualReturn }) {
       </section>
 
       <p className="mt-4 text-xs leading-relaxed text-muted">
-        Every shop payment is invested in the index fund the moment it's made. A refund takes its share back out at
-        once. Transfers and card bills are not invested.
+        Every shop payment is invested in the index fund the moment it's made. Transfers and card bills are
+        excluded.
       </p>
 
       <div className="mt-4 space-y-4">
@@ -70,7 +62,7 @@ export default function InvestmentLog({ transactions, rate, annualReturn }) {
             <div className="flex items-baseline justify-between gap-3">
               <h2 className="font-serif text-lg">{formatMonth(ym)}</h2>
               <span className="tabular text-xs text-muted">
-                Net invested <span className="text-gold">{money(net)}</span>
+                Invested <span className="text-gold">{money(net)}</span>
               </span>
             </div>
             <ul className="mt-2 divide-y divide-line">

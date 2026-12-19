@@ -1,18 +1,11 @@
 // ---------------------------------------------------------------------------
 // SimulatePayment — a floating button that opens a small form to add a FAKE
-// UPI payment dated today. Its investment is made straight away, and every
-// total, the investment log, the chart and the transaction list update.
+// UPI payment at a shop, dated today. Its investment is made straight away,
+// and every total, the investment log, the chart and the payment list update.
 // ---------------------------------------------------------------------------
 import { useEffect, useRef, useState } from 'react'
 import { setAsideFor } from '../lib/calculations.js'
 import { formatINR, todayISO } from '../lib/format.js'
-
-// What kind of payment to simulate.
-const KINDS = [
-  { key: 'merchant', label: 'Pay a shop', hint: 'Invested' },
-  { key: 'refund', label: 'Refund', hint: 'Netted off' },
-  { key: 'p2p', label: 'Send to a person', hint: 'Not invested' },
-]
 
 // One-tap examples so a demo takes two seconds.
 const QUICK = [
@@ -24,20 +17,19 @@ const QUICK = [
 
 const MAX_AMOUNT = 100000 // keep it realistic for a single UPI payment
 
-// Builds a transaction in the same shape as the dummy data file.
-function makeTransaction({ kind, payee, amount, merchants, count }) {
+// Builds a shop payment in the same shape as the dummy data file.
+function makePayment({ payee, amount, merchants, count }) {
   const known = merchants.find((m) => m.name.toLowerCase() === payee.trim().toLowerCase())
-  const now = new Date()
   return {
     id: `SIM${String(count + 1).padStart(3, '0')}`,
     date: todayISO(),
-    time: now.toTimeString().slice(0, 5),
-    type: kind,
-    direction: kind === 'refund' ? 'credit' : 'debit',
+    time: new Date().toTimeString().slice(0, 5),
+    type: 'merchant',
+    direction: 'debit',
     amount: Math.round(amount * 100) / 100,
     counterparty: known ? known.name : payee.trim(),
-    upiId: (known?.upiId) || `${payee.trim().toLowerCase().replace(/[^a-z0-9]+/g, '')}@demoupi`,
-    category: kind === 'p2p' ? 'Transfer' : known ? known.category : 'Other',
+    upiId: known?.upiId || `${payee.trim().toLowerCase().replace(/[^a-z0-9]+/g, '')}@demoupi`,
+    category: known ? known.category : 'Other',
     note: 'Simulated payment',
     simulated: true,
   }
@@ -45,7 +37,6 @@ function makeTransaction({ kind, payee, amount, merchants, count }) {
 
 export default function SimulatePayment({ merchants, rate, simulatedCount, onAdd, onClearSimulated }) {
   const [open, setOpen] = useState(false)
-  const [kind, setKind] = useState('merchant')
   const [payee, setPayee] = useState('')
   const [amount, setAmount] = useState('')
   const [error, setError] = useState('')
@@ -71,22 +62,13 @@ export default function SimulatePayment({ merchants, rate, simulatedCount, onAdd
   function submit(e) {
     e.preventDefault()
     const value = Number(amount)
-    if (!payee.trim()) return setError(kind === 'p2p' ? 'Enter who you are paying.' : 'Enter a shop or merchant name.')
+    if (!payee.trim()) return setError('Enter a shop or merchant name.')
     if (!(value >= 1)) return setError('Enter an amount of at least ₹1.')
     if (value > MAX_AMOUNT) return setError(`Keep it at or under ${formatINR(MAX_AMOUNT)} for this demo.`)
 
-    const t = makeTransaction({ kind, payee, amount: value, merchants, count: simulatedCount })
+    const t = makePayment({ payee, amount: value, merchants, count: simulatedCount })
     onAdd(t)
-
-    // Tell the user exactly what happened.
-    const s = setAsideFor(t, rate)
-    setToast(
-      kind === 'p2p'
-        ? `${formatINR(value)} to ${t.counterparty} added. Transfers aren't invested.`
-        : kind === 'refund'
-          ? `${formatINR(value)} refund from ${t.counterparty}. ${formatINR(-s, { paise: true })} taken back out of the index fund.`
-          : `${formatINR(value)} at ${t.counterparty}. ${formatINR(s, { paise: true })} invested in the index fund, instantly.`,
-    )
+    setToast(`${formatINR(value)} at ${t.counterparty}. ${formatINR(setAsideFor(t, rate), { paise: true })} invested in the index fund, instantly.`)
     setPayee('')
     setAmount('')
     setError('')
@@ -97,9 +79,7 @@ export default function SimulatePayment({ merchants, rate, simulatedCount, onAdd
   const value = Number(amount)
   const preview =
     value >= 1 && value <= MAX_AMOUNT
-      ? kind === 'p2p'
-        ? 'Not invested: transfers to people are excluded.'
-        : `${kind === 'refund' ? 'Takes back' : 'Invests'} ${formatINR(Math.abs(setAsideFor({ type: kind, amount: value }, rate)), { paise: true })} (${rate}%)`
+      ? `Invests ${formatINR(setAsideFor({ type: 'merchant', amount: value }, rate), { paise: true })} (${rate}%)`
       : ' '
 
   return (
@@ -108,7 +88,7 @@ export default function SimulatePayment({ merchants, rate, simulatedCount, onAdd
       <button
         onClick={() => setOpen(true)}
         aria-label="Simulate a payment"
-        className="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 flex items-center gap-2 rounded-full bg-gold px-4 py-3 text-sm font-medium sm:px-5 sm:py-3.5 text-ink shadow-[0_8px_30px_rgba(0,0,0,0.5)] transition hover:bg-gold/90 sm:right-8 sm:bottom-8"
+        className="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 flex items-center gap-2 rounded-full bg-gold px-4 py-3 text-sm font-medium text-ink shadow-[0_8px_30px_rgba(0,0,0,0.5)] transition hover:bg-gold/90 sm:right-8 sm:bottom-8 sm:px-5 sm:py-3.5"
       >
         <span className="text-lg leading-none" aria-hidden="true">+</span>
         <span className="sm:hidden">Simulate</span>
@@ -138,50 +118,29 @@ export default function SimulatePayment({ merchants, rate, simulatedCount, onAdd
               <h2 id="sim-title" className="font-serif text-2xl">Simulate a payment</h2>
               <button type="button" onClick={() => setOpen(false)} className="rounded-lg px-2 py-1 text-muted hover:text-ivory" aria-label="Close">✕</button>
             </div>
-            <p className="mt-1 text-xs text-muted">Pretend UPI payment, dated today. No real money moves.</p>
+            <p className="mt-1 text-xs text-muted">A pretend UPI payment at a shop, dated today. No real money moves.</p>
 
-            {/* Kind of payment */}
-            <div className="mt-5 grid grid-cols-3 gap-1 rounded-xl border border-line bg-surface-2 p-1" role="radiogroup" aria-label="Payment type">
-              {KINDS.map((k) => (
+            <div className="-mx-5 mt-4 flex gap-2 overflow-x-auto px-5 sm:mx-0 sm:flex-wrap sm:px-0">
+              {QUICK.map((q) => (
                 <button
                   type="button"
-                  key={k.key}
-                  role="radio"
-                  aria-checked={kind === k.key}
-                  onClick={() => setKind(k.key)}
-                  className={`rounded-lg px-1 py-2 text-xs transition ${kind === k.key ? 'bg-surface text-ivory shadow' : 'text-muted hover:text-ivory'}`}
+                  key={q.name}
+                  onClick={() => { setPayee(q.name); setAmount(String(q.amount)); setError('') }}
+                  className="shrink-0 rounded-full border border-line px-3 py-1.5 text-xs text-muted hover:border-muted hover:text-ivory"
                 >
-                  {k.label}
-                  <span className="block text-[10px] text-muted">{k.hint}</span>
+                  {q.name} · ₹{q.amount}
                 </button>
               ))}
             </div>
 
-            {kind !== 'p2p' && (
-              <div className="-mx-5 mt-4 flex gap-2 overflow-x-auto px-5 sm:mx-0 sm:flex-wrap sm:px-0">
-                {QUICK.map((q) => (
-                  <button
-                    type="button"
-                    key={q.name}
-                    onClick={() => { setPayee(q.name); setAmount(String(q.amount)); setError('') }}
-                    className="shrink-0 rounded-full border border-line px-3 py-1.5 text-xs text-muted hover:border-muted hover:text-ivory"
-                  >
-                    {q.name} · ₹{q.amount}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            <label className="mt-4 block text-xs uppercase tracking-wider text-muted" htmlFor="sim-payee">
-              {kind === 'p2p' ? 'Person' : 'Shop or merchant'}
-            </label>
+            <label className="mt-4 block text-xs uppercase tracking-wider text-muted" htmlFor="sim-payee">Shop or merchant</label>
             <input
               id="sim-payee"
               ref={firstInput}
-              list={kind === 'p2p' ? undefined : 'sim-merchants'}
+              list="sim-merchants"
               value={payee}
               onChange={(e) => { setPayee(e.target.value); setError('') }}
-              placeholder={kind === 'p2p' ? 'e.g. Rohan Mehta' : 'e.g. Brew Lane Café'}
+              placeholder="e.g. Brew Lane Café"
               maxLength={40}
               autoComplete="off"
               className="mt-1.5 w-full rounded-xl border border-line bg-surface-2 px-3.5 py-3 text-sm outline-none placeholder:text-muted/60 focus:border-gold"

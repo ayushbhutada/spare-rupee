@@ -9,7 +9,7 @@ import Footer from '../components/Footer.jsx'
 // The three steps shown under the headline.
 const STEPS = [
   { n: '01', title: 'Consent', text: 'Share 12 months of UPI history through a mock Account Aggregator consent. You can revoke it at any time.' },
-  { n: '02', title: 'Invest instantly', text: 'Choose a slice of every merchant payment, from 1% to 10%. It goes into an index fund the moment you pay. Transfers and card bills are left out; refunds are taken back.' },
+  { n: '02', title: 'Invest instantly', text: 'Choose a slice of every merchant payment, from 1% to 10%. It goes into an index fund the moment you pay. Only shop payments count.' },
   { n: '03', title: 'Grow', text: 'See what the index fund could be worth today, and projections from 1 to 10 years.' },
 ]
 

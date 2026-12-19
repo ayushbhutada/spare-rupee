@@ -58,6 +58,28 @@ export function summarise(transactions, ratePercent = DEFAULT_RATE) {
 }
 
 // ===========================================================================
+// FOLDING REFUNDS INTO THEIR PAYMENTS
+// ===========================================================================
+//
+// The website only shows shop payments. So each refund is subtracted from the
+// payment it belongs to (its `refundOf` ID): a fully refunded payment
+// disappears, a partly refunded one shows what was finally paid. The totals
+// come out exactly the same as netting the refunds off separately.
+// A refund with no matching payment is kept as it is (still netted off).
+// ---------------------------------------------------------------------------
+export function applyRefunds(transactions) {
+  const refundedBy = {}
+  for (const t of transactions) {
+    if (t.type === 'refund' && t.refundOf) refundedBy[t.refundOf] = (refundedBy[t.refundOf] || 0) + t.amount
+  }
+  const known = new Set(transactions.map((t) => t.id))
+  return transactions
+    .filter((t) => !(t.type === 'refund' && known.has(t.refundOf))) // folded in below
+    .map((t) => (refundedBy[t.id] ? { ...t, amount: roundPaise(t.amount - refundedBy[t.id]), refunded: refundedBy[t.id] } : t))
+    .filter((t) => !(t.type === 'merchant' && t.amount <= 0)) // fully refunded
+}
+
+// ===========================================================================
 // ADJUSTABLE YEARLY SPEND
 // ===========================================================================
 //

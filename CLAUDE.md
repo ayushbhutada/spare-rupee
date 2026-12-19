@@ -27,6 +27,11 @@ percentage of every UPI merchant spend, using Account Aggregator-style consent.
   the data's own total). Dummy shop payments and refunds are scaled to match exactly;
   transfers, card bills and simulated payments are not scaled.
 
+- Cleaner site: ONLY shop (merchant) payments are shown. Transfers and card bills are excluded
+  and never shown with amounts. Refunds are folded into the payment they belong to (not shown
+  separately); dummy data's shop spend AFTER refunds is exactly ₹1,50,000 (₹7,500 at 5%).
+  The simulator only adds shop payments.
+
 ## Build stages (do one at a time, in order)
 1. Brief and plan (this file) — wait for approval before coding.
 2. Consent and data: landing screen, mock consent screen (data requested, duration, revoke),

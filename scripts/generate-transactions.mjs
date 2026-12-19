@@ -180,6 +180,14 @@ while (refunds.length < 9) {
 refunds.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
 refunds.forEach((r, i) => { r.id = `RFD${String(i + 1).padStart(3, '0')}` })
 
+// The website shows shop spend AFTER refunds. Add the refunded total onto the
+// biggest payment that wasn't refunded, so spend after refunds is EXACTLY
+// ₹1,50,000.
+const refundedTotal = refunds.reduce((s, r) => s + r.amount, 0)
+raw
+  .filter((t) => t.type === 'merchant' && !FIXED.includes(t.counterparty) && !used.has(t.id))
+  .reduce((big, t) => (t.amount > big.amount ? t : big)).amount += refundedTotal
+
 const all = [...raw, ...refunds].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
 
 // Put the fields in a tidy, readable order.
@@ -243,7 +251,8 @@ writeFileSync(new URL('../src/data/transactions.js', import.meta.url), body)
 // Print a quick summary so we can sanity-check the numbers.
 const sum = (f) => tidy.filter(f).reduce((s, t) => s + t.amount, 0)
 console.log('Transactions:', tidy.length)
-console.log('Merchant spend: ₹', sum((t) => t.type === 'merchant'), `(${tidy.filter((t) => t.type === 'merchant').length} payments)`)
+console.log('Merchant spend (before refunds): ₹', sum((t) => t.type === 'merchant'), `(${tidy.filter((t) => t.type === 'merchant').length} payments)`)
 console.log('Refunds: ₹', sum((t) => t.type === 'refund'), `(${refunds.length})`)
+console.log('Shop spend after refunds: ₹', sum((t) => t.type === 'merchant') - sum((t) => t.type === 'refund'))
 console.log('P2P sent: ₹', sum((t) => t.type === 'p2p' && t.direction === 'debit'), ' received: ₹', sum((t) => t.type === 'p2p' && t.direction === 'credit'))
 console.log('Card bills: ₹', sum((t) => t.type === 'card_bill'))
