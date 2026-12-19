@@ -58,6 +58,49 @@ export function summarise(transactions, ratePercent = DEFAULT_RATE) {
 }
 
 // ===========================================================================
+// ADJUSTABLE YEARLY SPEND
+// ===========================================================================
+//
+// The dummy data has ₹1,50,000 of shop spending in its 12 months. The user can
+// pick any yearly spend from ₹50,000 to ₹5,00,000: every dummy shop payment
+// and refund is scaled by the same factor, so the year adds up to their
+// choice while keeping the same pattern of payments.
+//
+//   factor = chosen yearly spend ÷ the data's own yearly spend
+//
+// Transfers and card bills are not scaled (they're not invested anyway), and
+// nor are payments the user simulates (they typed those amounts themselves).
+// ---------------------------------------------------------------------------
+export const SPEND_MIN = 50000
+export const SPEND_MAX = 500000
+export const SPEND_STEP = 10000
+
+// The data's own yearly shop spend (simulated payments not counted).
+export function baseMerchantSpend(transactions) {
+  return transactions.filter((t) => t.type === 'merchant' && !t.simulated).reduce((s, t) => s + t.amount, 0)
+}
+
+// Returns a new list with shop payments and refunds scaled to `yearlySpend`.
+// Each scaled amount is rounded to the paisa; the few paise that rounding
+// leaves over go on the biggest payment, so shop spend totals EXACTLY
+// `yearlySpend`.
+export function scaleSpend(transactions, yearlySpend) {
+  const base = baseMerchantSpend(transactions)
+  const factor = base > 0 ? yearlySpend / base : 1
+  if (factor === 1) return transactions
+  const scaled = transactions.map((t) =>
+    isEligible(t) && !t.simulated ? { ...t, amount: roundPaise(t.amount * factor), originalAmount: t.amount } : t,
+  )
+  const shop = scaled.filter((t) => t.type === 'merchant' && !t.simulated)
+  if (shop.length) {
+    const leftover = roundPaise(yearlySpend - shop.reduce((s, t) => s + t.amount, 0))
+    const biggest = shop.reduce((big, t) => (t.amount > big.amount ? t : big))
+    biggest.amount = roundPaise(biggest.amount + leftover)
+  }
+  return scaled
+}
+
+// ===========================================================================
 // INVESTING AT EVERY TRANSACTION — all of it goes into an index fund
 // ===========================================================================
 //

@@ -18,17 +18,20 @@ Built by **Ayush** as a concept demo.
 
 1. **Give consent.** A mock *Account Aggregator* consent screen shows what data is requested, why,
    for which period, and for how long (3, 6 or 12 months). You can revoke the consent at any time.
-2. **Pick your percentage.** A slider from 1% to 10% (it starts at 5%). Every number on the page
+2. **Choose your yearly shop spend.** A slider from ₹50,000 to ₹5,00,000 (it starts at the data's own
+   ₹1,50,000). Every dummy shop payment and refund is scaled to match, keeping the same pattern;
+   transfers and card bills are not changed.
+3. **Pick your percentage.** A slider from 1% to 10% (it starts at 5%). Every number on the page
    updates straight away.
-3. **See the total invested.** For example, 5% of ₹1,50,003 of shop spending, minus 5% of
-   ₹3,235 in refunds, comes to **₹7,338.40** for the year.
-4. **Everything goes into one index fund**, with an editable assumed return (12% a year to start).
-5. **Project the growth** over 1–10 years, as a chart or a table.
-6. **Read the investment log.** One investment per shop payment, one withdrawal per refund, each
+4. **See the total invested.** For example, 5% of ₹1,50,000 of shop spending (₹7,500), minus 5% of
+   ₹3,235 in refunds (₹161.75), comes to **₹7,338.25** for the year.
+5. **Everything goes into one index fund**, with an editable assumed return (12% a year to start).
+6. **Project the growth** over 1–10 years, as a chart or a table.
+7. **Read the investment log.** One investment per shop payment, one withdrawal per refund, each
    made instantly, with a running total and what the fund would be worth today.
-7. **Simulate a payment.** Add a pretend shop payment, refund or transfer dated today; its
+8. **Simulate a payment.** Add a pretend shop payment, refund or transfer dated today; its
    investment happens straight away and everything updates.
-8. **Download a share card.** A PNG image showing your percentage, amount invested and projected
+9. **Download a share card.** A PNG image showing your percentage, amount invested and projected
    value, clearly marked as a simulation.
 
 ## The rules it follows
@@ -88,7 +91,7 @@ Other commands:
 
 | Command | What it does |
 |---|---|
-| `npm test` | Runs the 21 automated checks on the maths |
+| `npm test` | Runs the 27 automated checks on the maths |
 | `npm run build` | Makes the final website files in the `dist` folder |
 | `npm run preview` | Shows that built version locally |
 | `npm run generate:data` | Re-creates the dummy transactions (always the same data) |

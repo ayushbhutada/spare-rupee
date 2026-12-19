@@ -321,7 +321,7 @@ export const transactions = [
   {id: "TXN0272", date: "2026-06-01", time: "19:52", type: "merchant", direction: "debit", amount: 209, counterparty: "Sharma Kirana Store", upiId: "sharmakirana@demoupi", category: "Groceries"},
   {id: "TXN0273", date: "2026-06-02", time: "17:30", type: "merchant", direction: "debit", amount: 182, counterparty: "Brew Lane Café", upiId: "brewlane@demoupi", category: "Café"},
   {id: "TXN0274", date: "2026-06-03", time: "21:03", type: "merchant", direction: "debit", amount: 589, counterparty: "SkyNet Broadband", upiId: "skynetbb@demoupi", category: "Bills & recharge"},
-  {id: "TXN0275", date: "2026-06-05", time: "17:30", type: "merchant", direction: "debit", amount: 1854, counterparty: "Pixel Electronics", upiId: "pixelelectronics@demoupi", category: "Shopping"},
+  {id: "TXN0275", date: "2026-06-05", time: "17:30", type: "merchant", direction: "debit", amount: 1851, counterparty: "Pixel Electronics", upiId: "pixelelectronics@demoupi", category: "Shopping"},
   {id: "TXN0276", date: "2026-06-05", time: "20:02", type: "merchant", direction: "debit", amount: 199, counterparty: "Streamly Subscription", upiId: "streamly@demoupi", category: "Subscriptions"},
   {id: "TXN0277", date: "2026-06-06", time: "17:07", type: "merchant", direction: "debit", amount: 47, counterparty: "Sharma Kirana Store", upiId: "sharmakirana@demoupi", category: "Groceries"},
   {id: "TXN0278", date: "2026-06-07", time: "16:04", type: "merchant", direction: "debit", amount: 245, counterparty: "Bowl & Bento", upiId: "bowlbento@demoupi", category: "Food delivery"},

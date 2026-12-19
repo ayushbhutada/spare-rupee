@@ -8,6 +8,7 @@ import { describe, it, expect } from 'vitest'
 import {
   roundPaise, setAsideFor, summarise, DEFAULT_RATE, DEFAULT_INDEX_RETURN,
   addDays, daysBetween, growthFactor, investmentLog, valueOn, project,
+  scaleSpend, baseMerchantSpend, SPEND_MIN, SPEND_MAX,
 } from './calculations.js'
 import { transactions, ACCOUNT } from '../data/transactions.js'
 
@@ -65,8 +66,11 @@ describe('summarise (a list of transactions)', () => {
     }
   })
 
-  it('gives ₹7,338.40 for the dummy year at 5%', () => {
-    expect(summarise(transactions, 5).totalInvested).toBe(7338.4)
+  it('gives ₹7,500 from ₹1,50,000 of shop spend, minus refunds, at 5%: ₹7,338.25', () => {
+    const s = summarise(transactions, 5)
+    expect(s.merchantSpend).toBe(150000)
+    expect(s.fromPayments).toBe(7500)
+    expect(s.totalInvested).toBe(7338.25)
   })
 })
 
@@ -97,7 +101,7 @@ describe('investmentLog (one investment per transaction)', () => {
   })
   it('the running total ends at the yearly total on the dummy data', () => {
     const log = investmentLog(transactions, 5)
-    expect(log.at(-1).runningTotal).toBe(7338.4)
+    expect(log.at(-1).runningTotal).toBe(7338.25)
     expect(log).toHaveLength(462 + 9) // every merchant payment and refund
   })
 })
@@ -111,7 +115,7 @@ describe('valueOn (what the investments are worth on a date)', () => {
     expect(valueOn(txns, 5, 12, '2026-12-01')).toBe(0)
   })
   it('with 0% return, value is just the money put in', () => {
-    expect(valueOn(transactions, 5, 0, '2026-11-30')).toBe(7338.4)
+    expect(valueOn(transactions, 5, 0, '2026-11-30')).toBe(7338.25)
   })
 })
 
@@ -150,5 +154,38 @@ describe('project (growth over the years)', () => {
     const low = project({ transactions, annualReturn: 6, years: 10, periodStart: ACCOUNT.periodStart })
     const high = project({ transactions, annualReturn: DEFAULT_INDEX_RETURN, years: 10, periodStart: ACCOUNT.periodStart })
     expect(high[10].value).toBeGreaterThan(low[10].value)
+  })
+})
+
+describe('scaleSpend (choosing a yearly spend)', () => {
+  it('the dummy data has exactly ₹1,50,000 of shop spend', () => {
+    expect(baseMerchantSpend(transactions)).toBe(150000)
+  })
+  it('at ₹1,50,000 nothing changes', () => {
+    expect(scaleSpend(transactions, 150000)).toBe(transactions)
+  })
+  it('scales shop spend to EXACTLY the chosen amount', () => {
+    for (let target = SPEND_MIN; target <= SPEND_MAX; target += 10000) {
+      expect(summarise(scaleSpend(transactions, target), 5).merchantSpend).toBe(target)
+    }
+  })
+  it('does not change the original data', () => {
+    scaleSpend(transactions, SPEND_MAX)
+    expect(baseMerchantSpend(transactions)).toBe(150000)
+  })
+  it('doubling the spend doubles what is invested (to the paisa, give or take rounding)', () => {
+    const base = summarise(transactions, 5).totalInvested
+    const doubled = summarise(scaleSpend(transactions, 300000), 5).totalInvested
+    expect(Math.abs(doubled - 2 * base)).toBeLessThan(0.5)
+  })
+  it('refunds scale too; transfers, card bills and simulated payments do not', () => {
+    const txns = [
+      { type: 'merchant', direction: 'debit', amount: 1000 },
+      { type: 'refund', direction: 'credit', amount: 100 },
+      { type: 'p2p', direction: 'debit', amount: 5000 },
+      { type: 'card_bill', direction: 'debit', amount: 9000 },
+      { type: 'merchant', direction: 'debit', amount: 250, simulated: true },
+    ]
+    expect(scaleSpend(txns, 2000).map((t) => t.amount)).toEqual([2000, 200, 5000, 9000, 250])
   })
 })

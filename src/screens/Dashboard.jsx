@@ -1,11 +1,13 @@
 // ---------------------------------------------------------------------------
 // Dashboard.jsx — the main screen after consent.
 //
-// It holds the user's choices (rate, index return, projection years) and
+// It holds the user's choices (yearly spend, rate, index return, projection
+// years) and
 // passes them down, so changing any one of them updates everything at once.
 //
 //   Consent card
-//   Rate slider (1–10%)                       ─┐
+//   Yearly spend slider (₹50k–₹5L)            ─┐
+//   Rate slider (1–10%)                         │
 //   Total invested in 12 months                ├ always visible
 //   [ Growth | Investments | History | Share ] ─┘
 //     Growth:       chart + the index fund's assumed return
@@ -20,6 +22,7 @@ import SimulationBadge from '../components/SimulationBadge.jsx'
 import Footer from '../components/Footer.jsx'
 import ConsentCard from '../components/ConsentCard.jsx'
 import RateSlider from '../components/RateSlider.jsx'
+import SpendSlider from '../components/SpendSlider.jsx'
 import InvestedSummary from '../components/InvestedSummary.jsx'
 import GrowthChart from '../components/GrowthChart.jsx'
 import ReturnsEditor from '../components/ReturnsEditor.jsx'
@@ -28,8 +31,11 @@ import InvestmentLog from '../components/InvestmentLog.jsx'
 import SimulatePayment from '../components/SimulatePayment.jsx'
 import ShareCard from '../components/ShareCard.jsx'
 import { ACCOUNT, transactions as dummyTransactions } from '../data/transactions.js'
-import { formatDate } from '../lib/format.js'
-import { DEFAULT_RATE, DEFAULT_INDEX_RETURN, summarise, project } from '../lib/calculations.js'
+import { formatDate, formatINR } from '../lib/format.js'
+import { DEFAULT_RATE, DEFAULT_INDEX_RETURN, summarise, project, scaleSpend, baseMerchantSpend } from '../lib/calculations.js'
+
+// The data's own yearly shop spend (₹1,50,000): the slider starts here.
+const DATA_SPEND = baseMerchantSpend(dummyTransactions)
 
 const TABS = [
   { key: 'plan', label: 'Growth' },
@@ -45,6 +51,7 @@ const MERCHANTS = [...new Map(
 
 export default function Dashboard({ consent, onRevoke }) {
   // --- The user's choices ---------------------------------------------------
+  const [spend, setSpend] = useState(DATA_SPEND) // ₹ spent at shops in a year
   const [rate, setRate] = useState(DEFAULT_RATE) // % set aside
   const [indexReturn, setIndexReturn] = useState(DEFAULT_INDEX_RETURN) // assumed % a year
   const [years, setYears] = useState(10) // projection period
@@ -58,10 +65,13 @@ export default function Dashboard({ consent, onRevoke }) {
   const annualReturn = typeof indexReturn === 'number' ? indexReturn : DEFAULT_INDEX_RETURN
 
   // --- Derived numbers (recalculated whenever a choice changes) ----------------
-  const summary = useMemo(() => summarise(transactions, rate), [transactions, rate])
+  // Shop payments and refunds scaled to the chosen yearly spend. Everything
+  // below uses this list.
+  const scaled = useMemo(() => scaleSpend(transactions, spend), [transactions, spend])
+  const summary = useMemo(() => summarise(scaled, rate), [scaled, rate])
   const rows = useMemo(
-    () => project({ transactions, ratePercent: rate, annualReturn, years, periodStart: ACCOUNT.periodStart }),
-    [transactions, rate, annualReturn, years],
+    () => project({ transactions: scaled, ratePercent: rate, annualReturn, years, periodStart: ACCOUNT.periodStart }),
+    [scaled, rate, annualReturn, years],
   )
 
   return (
@@ -82,6 +92,7 @@ export default function Dashboard({ consent, onRevoke }) {
         </p>
 
         <div className="mt-6 space-y-4">
+          <SpendSlider spend={spend} onChange={setSpend} />
           <RateSlider rate={rate} onChange={setRate} />
           <InvestedSummary summary={summary} simulatedCount={simulatedCount} />
         </div>
@@ -110,8 +121,15 @@ export default function Dashboard({ consent, onRevoke }) {
               <ReturnsEditor value={indexReturn} onChange={setIndexReturn} />
             </div>
           )}
-          {tab === 'investments' && <InvestmentLog transactions={transactions} rate={rate} annualReturn={annualReturn} />}
-          {tab === 'transactions' && <TransactionList transactions={transactions} rate={rate} />}
+          {spend !== DATA_SPEND && tab !== 'plan' && tab !== 'share' && (
+            <p className="mb-4 rounded-xl border border-gold/20 bg-gold/5 px-4 py-3 text-xs leading-relaxed text-muted">
+              Shop payments and refunds are scaled ×{+(spend / DATA_SPEND).toFixed(2)} so the year adds up to{' '}
+              <span className="text-ivory">{formatINR(spend)}</span>. Transfers, card bills and simulated payments keep
+              their real amounts.
+            </p>
+          )}
+          {tab === 'investments' && <InvestmentLog transactions={scaled} rate={rate} annualReturn={annualReturn} />}
+          {tab === 'transactions' && <TransactionList transactions={scaled} rate={rate} />}
           {tab === 'share' && (
             <ShareCard
               rate={rate}

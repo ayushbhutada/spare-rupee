@@ -149,6 +149,11 @@ const factor = (TARGET - fixedTotal) / flexTotal
 for (const t of merchants) {
   if (!FIXED.includes(t.counterparty)) t.amount = Math.max(10, Math.round(t.amount * factor))
 }
+// Rounding leaves the total a few rupees off the target. Put the difference on
+// the single biggest flexible payment so the year is EXACTLY ₹1,50,000.
+const flexible = merchants.filter((t) => !FIXED.includes(t.counterparty))
+const residual = TARGET - merchants.reduce((s, t) => s + t.amount, 0)
+flexible.reduce((big, t) => (t.amount > big.amount ? t : big)).amount += residual
 
 raw.forEach((t, i) => { t.id = `TXN${String(i + 1).padStart(4, '0')}` })
 

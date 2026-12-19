@@ -23,6 +23,10 @@ percentage of every UPI merchant spend, using Account Aggregator-style consent.
 - Projection: each future year repeats the last 12 months' payments on the same days; each
   investment grows from its own day (daily compounding of the yearly rate).
 
+- Adjustable yearly shop spend: slider ₹50,000–₹5,00,000 (step ₹10,000, default ₹1,50,000 =
+  the data's own total). Dummy shop payments and refunds are scaled to match exactly;
+  transfers, card bills and simulated payments are not scaled.
+
 ## Build stages (do one at a time, in order)
 1. Brief and plan (this file) — wait for approval before coding.
 2. Consent and data: landing screen, mock consent screen (data requested, duration, revoke),
