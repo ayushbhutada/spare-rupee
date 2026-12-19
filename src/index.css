@@ -1,0 +1,36 @@
+/* Tailwind CSS: gives us small utility classes like "p-4" or "text-gold". */
+@import "tailwindcss";
+
+/* Our colour palette and fonts. Using a colour here, e.g. "gold",
+   lets us write classes like "text-gold" or "bg-gold/10" anywhere. */
+@theme {
+  --color-ink: #0a0b0d;        /* page background: near-black */
+  --color-surface: #121418;    /* cards */
+  --color-surface-2: #181b21;  /* raised elements */
+  --color-line: #262a31;       /* thin borders */
+  --color-ivory: #ece6da;      /* main text */
+  --color-muted: #8b919b;      /* secondary text */
+  --color-gold: #d4b47a;       /* accent */
+  --color-gold-deep: #a8874f;
+  --color-sage: #8fbfa3;       /* money in / positive */
+  --color-rose: #d68f8f;       /* warnings */
+
+  --font-serif: "Fraunces", Georgia, serif;
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+html, body, #root { min-height: 100%; }
+body {
+  background: var(--color-ink);
+  color: var(--color-ivory);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Numbers line up neatly in columns. */
+.tabular { font-variant-numeric: tabular-nums; }
+
+/* A soft gold glow used behind the landing headline. */
+.glow {
+  background: radial-gradient(60% 50% at 50% 0%, rgba(212, 180, 122, 0.14), transparent 70%);
+}

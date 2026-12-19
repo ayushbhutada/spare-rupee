@@ -1,0 +1,159 @@
+// ---------------------------------------------------------------------------
+// calculations.js — ALL the money maths lives here (not in the screens),
+// so it is easy to test and check by hand.
+//
+// The rules:
+//   • Merchant payment  → set aside  rate% of the amount
+//   • Refund            → take back  rate% of the refund (nets it off)
+//   • Transfer to/from a person, card bill → nothing (excluded)
+//
+// Each set-aside is rounded to the nearest paisa (2 decimal places), and the
+// totals are simply the sum of those rounded amounts. That way, adding up the
+// rows by hand always gives exactly the total shown.
+// ---------------------------------------------------------------------------
+
+// The starting percentage. The dashboard slider changes it (1–10%).
+export const DEFAULT_RATE = 5
+
+// Round to paise, e.g. 12.345 -> 12.35. (The tiny EPSILON avoids errors
+// like 1.005 becoming 1.00 because of how computers store decimals.)
+export const roundPaise = (x) => Math.round((x + Number.EPSILON) * 100) / 100
+
+// Is this transaction counted for investing at all?
+export function isEligible(t) {
+  return t.type === 'merchant' || t.type === 'refund'
+}
+
+// The set-aside for one transaction, in rupees.
+//   positive = added to investments, negative = taken back (refund), 0 = excluded
+export function setAsideFor(t, ratePercent = DEFAULT_RATE) {
+  if (t.type === 'merchant') return roundPaise((t.amount * ratePercent) / 100)
+  if (t.type === 'refund') return -roundPaise((t.amount * ratePercent) / 100)
+  return 0
+}
+
+// Totals for a list of transactions.
+export function summarise(transactions, ratePercent = DEFAULT_RATE) {
+  let merchantSpend = 0, refunds = 0, fromPayments = 0, fromRefunds = 0, payments = 0
+  for (const t of transactions) {
+    if (t.type === 'merchant') {
+      merchantSpend += t.amount
+      fromPayments += setAsideFor(t, ratePercent)
+      payments++
+    } else if (t.type === 'refund') {
+      refunds += t.amount
+      fromRefunds += setAsideFor(t, ratePercent) // already negative
+    }
+  }
+  return {
+    ratePercent,
+    payments,                                   // how many merchant payments counted
+    merchantSpend: roundPaise(merchantSpend),   // ₹ spent at merchants
+    refunds: roundPaise(refunds),               // ₹ refunded by merchants
+    netSpend: roundPaise(merchantSpend - refunds),
+    fromPayments: roundPaise(fromPayments),     // set aside from payments
+    fromRefunds: roundPaise(fromRefunds),       // taken back for refunds (negative)
+    totalInvested: roundPaise(fromPayments + fromRefunds), // the amount invested
+  }
+}
+
+// ===========================================================================
+// INVESTING AT EVERY TRANSACTION — all of it goes into an index fund
+// ===========================================================================
+//
+// The moment a merchant payment happens, its set-aside is invested in an
+// index fund. A refund takes its set-aside back out straight away. Nothing
+// waits for a weekly or monthly debit.
+//
+// Growth: money grows at the assumed yearly return, counted day by day:
+//     value = amount × (1 + yearly return) ^ (days invested ÷ 365)
+// ---------------------------------------------------------------------------
+
+// ILLUSTRATIVE yearly return for the index fund (percent). Not a forecast.
+export const DEFAULT_INDEX_RETURN = 12
+
+// Date helpers that work on "YYYY-MM-DD" strings (no time-zone surprises).
+const toUTC = (iso) => new Date(iso + 'T00:00:00Z')
+export function addDays(iso, days) {
+  const d = toUTC(iso)
+  d.setUTCDate(d.getUTCDate() + days)
+  return d.toISOString().slice(0, 10)
+}
+export const daysBetween = (fromIso, toIso) => Math.round((toUTC(toIso) - toUTC(fromIso)) / 86400000)
+
+// How much ₹1 grows to after `days`, at `annualReturnPercent` a year.
+export const growthFactor = (annualReturnPercent, days) => Math.pow(1 + annualReturnPercent / 100, days / 365)
+
+// ---------------------------------------------------------------------------
+// investmentLog: every investment (buy) and refund withdrawal (sell), oldest
+// first, with a running total of money put in.
+//   [{ t, amount, runningTotal }]   amount: + bought, − taken back
+// ---------------------------------------------------------------------------
+export function investmentLog(transactions, ratePercent = DEFAULT_RATE) {
+  const sorted = transactions
+    .filter(isEligible)
+    .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
+  let running = 0
+  return sorted.map((t) => {
+    const amount = setAsideFor(t, ratePercent)
+    running = roundPaise(running + amount)
+    return { t, amount, runningTotal: running }
+  })
+}
+
+// ---------------------------------------------------------------------------
+// valueOn: what all the investments would be worth on a given date, each one
+// growing from the day it was made. (Investments made after that date are
+// left out.)
+// ---------------------------------------------------------------------------
+export function valueOn(transactions, ratePercent, annualReturnPercent, asOfIso) {
+  let value = 0
+  for (const t of transactions) {
+    if (!isEligible(t) || t.date > asOfIso) continue
+    value += setAsideFor(t, ratePercent) * growthFactor(annualReturnPercent, daysBetween(t.date, asOfIso))
+  }
+  return roundPaise(value)
+}
+
+// ---------------------------------------------------------------------------
+// project: how the pot could grow if the next years look like the last 12
+// months. Each future year repeats the same payments on the same days of
+// the year, and each investment grows from its own day.
+//
+//   transactions   the 12 months of data (plus any simulated payments)
+//   ratePercent    % set aside
+//   annualReturn   assumed index-fund return, % a year
+//   years          how many years to project (1–10)
+//   periodStart    first day of the 12-month window, e.g. "2025-12-01"
+//
+// The maths, in two steps:
+//   1. One year's investments are worth, at the end of that year,
+//        A = Σ amount × (1 + r) ^ ((365 − day of the year it was made) ÷ 365)
+//   2. That repeats every year, and earlier years keep growing, so after Y years
+//        value = A × (1 + (1 + r) + (1 + r)² + … + (1 + r)^(Y − 1))
+//
+// Returns one row per year (year 0 = start):
+//   { year, invested, value }
+// ---------------------------------------------------------------------------
+export function project({ transactions, ratePercent = DEFAULT_RATE, annualReturn = DEFAULT_INDEX_RETURN, years, periodStart }) {
+  const r = annualReturn / 100
+  let perYear = 0 // money put in each year
+  let A = 0 // that year's money, valued at the end of the year
+  for (const t of transactions) {
+    if (!isEligible(t)) continue
+    const amount = setAsideFor(t, ratePercent)
+    // Day of the 12-month cycle (0–364). Simulated payments made after the
+    // window wrap round to the same day of the next cycle.
+    const day = ((daysBetween(periodStart, t.date) % 365) + 365) % 365
+    perYear += amount
+    A += amount * Math.pow(1 + r, (365 - day) / 365)
+  }
+
+  const rows = [{ year: 0, invested: 0, value: 0 }]
+  let value = 0
+  for (let y = 1; y <= years; y++) {
+    value = value * (1 + r) + A // last year's pot grows a year, plus this year's investments
+    rows.push({ year: y, invested: roundPaise(perYear * y), value: roundPaise(value) })
+  }
+  return rows
+}
