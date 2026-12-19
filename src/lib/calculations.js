@@ -7,9 +7,14 @@
 //   • Refund            → take back  rate% of the refund (nets it off)
 //   • Transfer to/from a person, card bill → nothing (excluded)
 //
-// Each set-aside is rounded to the nearest paisa (2 decimal places), and the
-// totals are simply the sum of those rounded amounts. That way, adding up the
-// rows by hand always gives exactly the total shown.
+// Rounding (why totals come out exact):
+// Each investment must be a whole number of paise, but rate% of a payment
+// often isn't (5% of ₹298.67 = ₹14.9335). Rounding every payment on its own
+// lets those tiny errors pile up (e.g. ₹10,000.14 instead of ₹10,000). So we
+// round the RUNNING TOTAL instead: each investment is
+//     round(rate% of spend so far) − round(rate% of spend before it)
+// Every investment is still within 1 paisa of rate% of its payment, the rows
+// still add up exactly, and the total is exactly rate% of the spend.
 // ---------------------------------------------------------------------------
 
 // The starting percentage. The dashboard slider changes it (1–10%).
@@ -24,7 +29,9 @@ export function isEligible(t) {
   return t.type === 'merchant' || t.type === 'refund'
 }
 
-// The set-aside for one transaction, in rupees.
+// rate% of ONE payment on its own, rounded to paise. Used for quick previews
+// (e.g. "Invests ₹9.00"). The real per-payment amounts come from
+// investmentLog() below, which keeps the total exact.
 //   positive = added to investments, negative = taken back (refund), 0 = excluded
 export function setAsideFor(t, ratePercent = DEFAULT_RATE) {
   if (t.type === 'merchant') return roundPaise((t.amount * ratePercent) / 100)
@@ -35,14 +42,14 @@ export function setAsideFor(t, ratePercent = DEFAULT_RATE) {
 // Totals for a list of transactions.
 export function summarise(transactions, ratePercent = DEFAULT_RATE) {
   let merchantSpend = 0, refunds = 0, fromPayments = 0, fromRefunds = 0, payments = 0
-  for (const t of transactions) {
+  for (const { t, amount } of investmentLog(transactions, ratePercent)) {
     if (t.type === 'merchant') {
       merchantSpend += t.amount
-      fromPayments += setAsideFor(t, ratePercent)
+      fromPayments += amount
       payments++
-    } else if (t.type === 'refund') {
+    } else {
       refunds += t.amount
-      fromRefunds += setAsideFor(t, ratePercent) // already negative
+      fromRefunds += amount // negative
     }
   }
   return {
@@ -158,12 +165,21 @@ export function investmentLog(transactions, ratePercent = DEFAULT_RATE) {
   const sorted = transactions
     .filter(isEligible)
     .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
-  let running = 0
+  // Work in whole paise so the computer's decimals can't drift.
+  let spentPaise = 0 // shop spend so far (refunds subtract)
+  let investedPaise = 0 // invested so far
   return sorted.map((t) => {
-    const amount = setAsideFor(t, ratePercent)
-    running = roundPaise(running + amount)
-    return { t, amount, runningTotal: running }
+    spentPaise += (t.type === 'refund' ? -1 : 1) * Math.round(t.amount * 100)
+    const target = Math.round((spentPaise * ratePercent) / 100) // rate% of spend so far, rounded
+    const amount = (target - investedPaise) / 100
+    investedPaise = target
+    return { t, amount, runningTotal: investedPaise / 100 }
   })
+}
+
+// The amount invested from each transaction, looked up by its ID.
+export function investedById(transactions, ratePercent = DEFAULT_RATE) {
+  return new Map(investmentLog(transactions, ratePercent).map((e) => [e.t.id, e.amount]))
 }
 
 // ---------------------------------------------------------------------------
@@ -173,9 +189,9 @@ export function investmentLog(transactions, ratePercent = DEFAULT_RATE) {
 // ---------------------------------------------------------------------------
 export function valueOn(transactions, ratePercent, annualReturnPercent, asOfIso) {
   let value = 0
-  for (const t of transactions) {
-    if (!isEligible(t) || t.date > asOfIso) continue
-    value += setAsideFor(t, ratePercent) * growthFactor(annualReturnPercent, daysBetween(t.date, asOfIso))
+  for (const { t, amount } of investmentLog(transactions, ratePercent)) {
+    if (t.date > asOfIso) continue
+    value += amount * growthFactor(annualReturnPercent, daysBetween(t.date, asOfIso))
   }
   return roundPaise(value)
 }
@@ -204,9 +220,7 @@ export function project({ transactions, ratePercent = DEFAULT_RATE, annualReturn
   const r = annualReturn / 100
   let perYear = 0 // money put in each year
   let A = 0 // that year's money, valued at the end of the year
-  for (const t of transactions) {
-    if (!isEligible(t)) continue
-    const amount = setAsideFor(t, ratePercent)
+  for (const { t, amount } of investmentLog(transactions, ratePercent)) {
     // Day of the 12-month cycle (0–364). Simulated payments made after the
     // window wrap round to the same day of the next cycle.
     const day = ((daysBetween(periodStart, t.date) % 365) + 365) % 365

@@ -44,8 +44,11 @@ The site only shows **shop (merchant) payments**. Behind the scenes:
 | Money sent to or received from a person (including rent) | ❌ Excluded, not shown |
 | Credit-card bill payment | ❌ Excluded, not shown |
 
-- Each investment is rounded to the nearest paisa, and every total is the sum of those rounded
-  amounts. That way, adding up the rows by hand always gives exactly the total shown.
+- **Exact totals.** Each investment is a whole number of paise, but rate% of a payment often isn't
+  (5% of ₹298.67 is ₹14.9335). Rounding each payment separately lets the errors pile up, so the app
+  rounds the *running total* instead: each investment is rate% of the spend so far, rounded, minus
+  the same figure before that payment. Every investment stays within 1 paisa of its exact share,
+  the rows add up exactly, and the total is exactly rate% of the spend (₹2,00,000 at 5% = ₹10,000.00).
 - **Growth** is counted day by day: an amount invested for `d` days is worth
   `amount × (1 + yearly return) ^ (d ÷ 365)`. So ₹100 invested for exactly a year at 12% is ₹112.
 - **Projections** assume every future year has the same payments, on the same days, as the last
@@ -87,7 +90,7 @@ Other commands:
 
 | Command | What it does |
 |---|---|
-| `npm test` | Runs the 32 automated checks on the maths |
+| `npm test` | Runs the 35 automated checks on the maths |
 | `npm run build` | Makes the final website files in the `dist` folder |
 | `npm run preview` | Shows that built version locally |
 | `npm run generate:data` | Re-creates the dummy transactions (always the same data) |

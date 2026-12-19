@@ -7,7 +7,7 @@
 // ---------------------------------------------------------------------------
 import { useMemo, useState } from 'react'
 import { formatINR, formatDate, formatMonth } from '../lib/format.js'
-import { setAsideFor, summarise } from '../lib/calculations.js'
+import { investedById, summarise } from '../lib/calculations.js'
 
 // --- One summary number ------------------------------------------------------
 function Stat({ label, value, hint, accent = false }) {
@@ -22,7 +22,7 @@ function Stat({ label, value, hint, accent = false }) {
 
 // --- One payment: shop, date and category on the left; amount and the
 //     amount invested on the right ---------------------------------------------
-function PaymentRow({ t, rate }) {
+function PaymentRow({ t, invested }) {
   return (
     <li className="flex items-center justify-between gap-4 py-3">
       <div className="min-w-0">
@@ -36,7 +36,7 @@ function PaymentRow({ t, rate }) {
       </div>
       <div className="tabular shrink-0 text-right">
         <div className="text-sm">{formatINR(t.amount)}</div>
-        <div className="mt-0.5 text-[11px] text-gold">+{formatINR(setAsideFor(t, rate), { paise: true })} invested</div>
+        <div className="mt-0.5 text-[11px] text-gold">+{formatINR(invested, { paise: true })} invested</div>
       </div>
     </li>
   )
@@ -46,6 +46,9 @@ export default function TransactionList({ transactions, rate }) {
   const [monthsShown, setMonthsShown] = useState(2) // show 2 months, then "Show more"
 
   // Shop payments grouped by month, newest month first.
+  // What each payment invested (rounded so the year's total is exact).
+  const invested = useMemo(() => investedById(transactions, rate), [transactions, rate])
+
   const months = useMemo(() => {
     const groups = {}
     for (const t of transactions) {
@@ -55,8 +58,8 @@ export default function TransactionList({ transactions, rate }) {
     return Object.keys(groups)
       .sort()
       .reverse()
-      .map((ym) => ({ ym, items: groups[ym].slice().reverse(), invested: summarise(groups[ym], rate).totalInvested }))
-  }, [transactions, rate])
+      .map((ym) => ({ ym, items: groups[ym].slice().reverse(), monthInvested: Math.round(groups[ym].reduce((s, t) => s + invested.get(t.id) * 100, 0)) / 100 }))
+  }, [transactions, invested])
 
   const year = summarise(transactions, rate)
 
@@ -68,17 +71,17 @@ export default function TransactionList({ transactions, rate }) {
       </div>
 
       <div className="mt-6 space-y-6">
-        {months.slice(0, monthsShown).map(({ ym, items, invested }) => (
+        {months.slice(0, monthsShown).map(({ ym, items, monthInvested }) => (
           <section key={ym} className="rounded-2xl border border-line bg-surface px-5 pt-4 pb-1">
             <div className="flex items-baseline justify-between">
               <h2 className="font-serif text-lg">{formatMonth(ym)}</h2>
               <span className="text-xs text-muted">{items.length} {items.length === 1 ? 'payment' : 'payments'}</span>
             </div>
             <p className="tabular mt-0.5 text-xs text-muted">
-              Invested this month: <span className="text-gold">{formatINR(invested, { paise: true })}</span>
+              Invested this month: <span className="text-gold">{formatINR(monthInvested, { paise: true })}</span>
             </p>
             <ul className="mt-2 divide-y divide-line">
-              {items.map((t) => <PaymentRow key={t.id} t={t} rate={rate} />)}
+              {items.map((t) => <PaymentRow key={t.id} t={t} invested={invested.get(t.id)} />)}
             </ul>
           </section>
         ))}

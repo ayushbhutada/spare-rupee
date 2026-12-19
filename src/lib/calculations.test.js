@@ -61,7 +61,7 @@ describe('summarise (a list of transactions)', () => {
 
   it('total equals the sum of each row (no rounding drift) on the real dummy data', () => {
     for (const rate of [1, 3, 5, 7.5, 10]) {
-      const rowSum = roundPaise(transactions.reduce((sum, t) => sum + setAsideFor(t, rate), 0))
+      const rowSum = roundPaise(investmentLog(transactions, rate).reduce((sum, e) => sum + e.amount, 0))
       expect(summarise(transactions, rate).totalInvested).toBe(rowSum)
     }
   })
@@ -154,6 +154,26 @@ describe('project (growth over the years)', () => {
     const low = project({ transactions, annualReturn: 6, years: 10, periodStart: ACCOUNT.periodStart })
     const high = project({ transactions, annualReturn: DEFAULT_INDEX_RETURN, years: 10, periodStart: ACCOUNT.periodStart })
     expect(high[10].value).toBeGreaterThan(low[10].value)
+  })
+})
+
+describe('exact totals (rounding the running total)', () => {
+  const data = applyRefunds(transactions)
+  it('₹2,00,000 at 5% invests exactly ₹10,000 (was ₹10,000.14)', () => {
+    expect(summarise(scaleSpend(data, 200000), 5).totalInvested).toBe(10000)
+  })
+  it('every spend and every rate gives exactly rate% of the spend', () => {
+    for (let spend = SPEND_MIN; spend <= SPEND_MAX; spend += 10000) {
+      for (let rate = 1; rate <= 10; rate += 0.5) {
+        expect(summarise(scaleSpend(data, spend), rate).totalInvested).toBeCloseTo((spend * rate) / 100, 9)
+      }
+    }
+  })
+  it('each investment is within 1 paisa of rate% of its payment, in whole paise', () => {
+    for (const e of investmentLog(scaleSpend(data, 200000), 7)) {
+      expect(Math.abs(e.amount - (e.t.amount * 7) / 100)).toBeLessThanOrEqual(0.01 + 1e-9)
+      expect(Math.round(e.amount * 100)).toBeCloseTo(e.amount * 100, 9)
+    }
   })
 })
 
