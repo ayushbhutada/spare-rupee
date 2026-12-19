@@ -9,7 +9,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "generate:data": "node scripts/generate-transactions.mjs",
-    "test": "vitest run"
+    "test": "vitest run",
+    "make:og-image": "node scripts/make-og-image.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",
@@ -17,6 +18,7 @@
     "recharts": "^3.11.3"
   },
   "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
     "@tailwindcss/vite": "^4.3.5",
     "@vitejs/plugin-react": "^6.3.1",
     "tailwindcss": "^4.3.5",
